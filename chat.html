@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Web Chat A+B</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { margin:0; font-family:Arial; background:#121212; color:white; }
+    header { background:#1f1f1f; padding:15px; text-align:center; font-size:22px; font-weight:bold; }
+    #loginScreen, #chatScreen { padding:20px; text-align:center; }
+    input { padding:10px; width:80%; max-width:300px; margin:10px 0; background:#222; border:1px solid #444; color:white; }
+    button { padding:10px 20px; margin-left:5px; background:#333; border:none; color:white; cursor:pointer; }
+    button:hover { background:#555; }
+    #chatBox { height:60vh; overflow-y:auto; border:1px solid #333; padding:10px; margin-bottom:10px; background:#141414; text-align:left; }
+    .msg { margin-bottom:8px; padding:6px; background:#1e1e1e; border-radius:5px; word-wrap:break-word; }
+    .timestamp { font-size:10px; color:#aaa; margin-left:5px; }
+    #roomSelect { margin-bottom:10px; padding:8px; background:#222; border:1px solid #444; color:white; }
+  </style>
+</head>
+<body>
+
+<header>Web Chat A + B</header>
+
+<div id="loginScreen">
+  <h3>Enter Private Room Password (optional)</h3>
+  <input type="password" id="passwordInput" placeholder="Password"><br>
+  <input type="text" id="usernameInput" placeholder="Enter your username"><br>
+  <button onclick="checkPassword()">Enter Private Room</button>
+  <button onclick="enterPublic()">Enter Public Chat</button>
+</div>
+
+<div id="chatScreen" style="display:none;">
+  <select id="roomSelect" onchange="loadMessages()">
+    <option value="public">🌍 Public Chat</option>
+    <option value="private">🔒 Private Chat</option>
+  </select>
+  <div id="chatBox"></div>
+  <input id="messageInput" placeholder="Type message...">
+  <button onclick="sendMessage()">Send</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // ======== CONFIG ========
+  const SUPABASE_URL = "YOUR_SUPABASE_URL";  // <-- replace
+  const SUPABASE_KEY = "YOUR_SUPABASE_ANON_KEY"; // <-- replace
+  const PRIVATE_PASSWORD = "___"; // <-- replace
+  const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  let currentRoom = "public";
+  let username = "Anonymous";
+
+  // ======== LOGIN SYSTEM ========
+  function checkPassword() {
+    const input = document.getElementById("passwordInput").value;
+    const userInput = document.getElementById("usernameInput").value.trim();
+    if(input === PRIVATE_PASSWORD){
+      currentRoom = "private";
+      username = userInput || "Anonymous";
+      showChat();
+    } else {
+      alert("Wrong password!");
+    }
+  }
+
+  function enterPublic() {
+    const userInput = document.getElementById("usernameInput").value.trim();
+    currentRoom = "public";
+    username = userInput || "Anonymous";
+    showChat();
+  }
+
+  function showChat() {
+    document.getElementById("loginScreen").style.display="none";
+    document.getElementById("chatScreen").style.display="block";
+    document.getElementById("roomSelect").value = currentRoom;
+    loadMessages();
+  }
+
+  // ======== LOAD MESSAGES ========
+  async function loadMessages(){
+    currentRoom = document.getElementById("roomSelect").value;
+    const chatBox = document.getElementById("chatBox");
+    chatBox.innerHTML = "";
+
+    const { data, error } = await supabase
+      .from('messages')
+      .select('*')
+      .eq('room', currentRoom)
+      .order('timestamp', { ascending: true });
+
+    if(data){
+      data.forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'msg';
+        const time = new Date(m.timestamp).toLocaleTimeString();
+        div.innerHTML = `<strong>${m.username}:</strong> ${m.content} <span class="timestamp">${time}</span>`;
+        chatBox.appendChild(div);
+      });
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+  }
+
+  // ======== SEND MESSAGE ========
+  async function sendMessage(){
+    const input = document.getElementById("messageInput");
+    const msg = input.value.trim();
+    if(msg==="") return;
+    input.value = "";
+
+    await supabase.from('messages').insert([{room: currentRoom, content: msg, username: username}]);
+    loadMessages();
+  }
+
+  // ======== AUTO REFRESH ========
+  setInterval(loadMessages, 3000);
+</script>
+
+</body>
+</html>
